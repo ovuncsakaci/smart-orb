@@ -52,4 +52,13 @@ function click(dataset,id=''){const b={type:'button',id,dataset};for(const fn of
 click({cancelSetup:'1'});assert(get('setup-confirm-dialog').open);
 click({setupDismiss:'1'});assert.notEqual(t.ship().id,initial);
 click({cancelSetup:'1'});click({setupConfirm:'cancel'});assert.equal(t.ship().id,initial);
+// Back up and restore: the JSON file goes through the page's own restore handler.
+const backup=JSON.stringify({version:1,selected:'restored',ships:[{...JSON.parse(JSON.stringify(orig.p)),id:'restored',name:'M/V RESTORE TEST'}]});
+const input={files:[{text:async()=>backup}],value:'x'};
+(async()=>{
+await get('backupInput').onchange({target:input});
+assert.equal(get('notify').textContent,'Backup restored');
+assert.equal(t.ship().name,'M/V RESTORE TEST');
+assert.equal(JSON.parse(store.get('saltshell.smart-orb.v1')).selected,'restored');
 console.log('PASS: example replay matches, 171 events, all seven views, role-specific placeholders, recorded officers retained and settings values used, empty inputs remain empty, duration tags for '+burns.length+' burn entries.');
+})().catch(e=>{console.error(e);process.exit(1)});
