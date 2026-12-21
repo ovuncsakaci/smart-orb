@@ -22,6 +22,7 @@ docs/images/             README screenshots, written by tools/readme_shots.py
 tests/smoke.test.cjs     Replay, views and draft checks on docs/index.html
 tools/shareform.py       Shrinks the workbook with shared formulas
 tools/readme_shots.py    Retakes docs/images/ (uses tools/bidi.py, headless Firefox)
+tools/pngopt.py          Shrinks the screenshots to palette PNGs, standard library only
 ```
 
 ## Workflow
@@ -36,7 +37,8 @@ tools/readme_shots.py    Retakes docs/images/ (uses tools/bidi.py, headless Fire
 4. `node tests/smoke.test.cjs`
 5. Check locally: `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`
 6. If the UI changed, `python3 tools/readme_shots.py` and look at the images.
-   They show the Tank Inventory table and the transfer detail, not the header.
+   One image per screen, plus the transfer detail and a phone view. Add a name
+   to retake only that one: `python3 tools/readme_shots.py settings`.
 7. Commit source and rebuilt `docs/` together.
 
 The build is reproducible: same input, same bytes. Check with `sha256sum`

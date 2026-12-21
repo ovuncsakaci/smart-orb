@@ -1,5 +1,6 @@
 # Minimal WebDriver BiDi client for headless Firefox, standard library only.
-# Copied from Sounding (tools/bidi.py); this copy also keeps the browser offline.
+# Copied from Sounding (tools/bidi.py); this copy also keeps the browser offline
+# and sets its locale to en-GB.
 import base64, json, os, socket, struct, subprocess, time
 
 
@@ -64,13 +65,19 @@ OFFLINE_PREFS = "".join(f'user_pref("{k}", {v});\n' for k, v in [
     ("network.dns.disablePrefetch", "true"), ("network.prefetch-next", "false")])
 
 
+# Dates in form fields follow the system locale. Fixed here, so they look the same on every computer.
+LOCALE = "en_GB.UTF-8"
+LOCALE_PREFS = 'user_pref("intl.regional_prefs.use_os_locales", true);\n'
+
+
 class Browser:
     def __init__(self, profile, size=(1280, 800), dpr=1, port=9333):
         os.makedirs(profile, exist_ok=True)
-        open(os.path.join(profile, "user.js"), "w").write(f'user_pref("layout.css.devPixelsPerPx", "{dpr}");\n' + OFFLINE_PREFS)
+        open(os.path.join(profile, "user.js"), "w").write(f'user_pref("layout.css.devPixelsPerPx", "{dpr}");\n' + OFFLINE_PREFS + LOCALE_PREFS)
         self.proc = subprocess.Popen(["firefox", "--headless", "--no-remote", "--profile", profile,
                                       "--width", str(size[0]), "--height", str(size[1]),
                                       "--remote-debugging-port", str(port)],
+                                     env={**os.environ, "LC_ALL": LOCALE, "LANG": LOCALE},
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
