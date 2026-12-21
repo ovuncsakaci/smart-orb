@@ -1,0 +1,10 @@
+# Local vessel data and temporary files
+smart-orb-backup*.json
+*.tmp
+.DS_Store
+
+# Old build output in the root (the build now writes to docs/)
+/index.html
+
+# Python cache from tools/
+__pycache__/
