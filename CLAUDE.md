@@ -73,6 +73,7 @@ on two builds after changing `build.mjs`.
 - Capital letter after a colon. Empty values show `-`.
 - Page title: `Smart ORB · saltshell`.
 - Commit messages in English.
+- No Co-Authored-By or Claude-Session lines in commit messages.
 
 ## Rules
 
