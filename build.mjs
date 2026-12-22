@@ -1,8 +1,8 @@
 // Builds the published site in docs/ from src/ and assets/.
 //   node build.mjs            -> docs/index.html, docs/assets/, docs/CNAME, docs/.nojekyll
-//   node build.mjs --release  -> the same, plus docs/Smart-ORB-offline.html (single file, ~10 MB)
+//   node build.mjs --release  -> the same, plus docs/Smart-ORB-offline.html (single file, ~2 MB)
 // Same input gives the same bytes: no dates, random values or file listings go into the output.
-import { readFile, writeFile, mkdir, copyFile, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, copyFile, access, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -18,7 +18,8 @@ const b64 = async file => (await readFile(path.join(root, file))).toString('base
 const FONTS = ['inter-bold.woff2', 'inter-regular.woff2'];
 const FONT_LICENSES = ['Inter-LICENSE.txt'];
 const FONT_TYPE = { mime: 'font/woff2', format: 'woff2' };
-const WORKBOOK = 'Smart-ORB-Template.xlsx';
+// Small copy of the template, written by tools/shareform.py. Export Excel restores its formulas.
+const WORKBOOK = 'Smart-ORB-Template-packed.xlsx';
 
 const OFFLINE_LINK = ' · <a href="Smart-ORB-offline.html" download>Download offline version</a>';
 
@@ -63,6 +64,7 @@ for (const f of [...FONTS, ...FONT_LICENSES]) {
   await copyFile(path.join(root, 'assets/fonts', f), path.join(docs, 'assets/fonts', f));
 }
 await copyFile(path.join(root, 'assets/workbook', WORKBOOK), path.join(docs, 'assets', WORKBOOK));
+await rm(path.join(docs, 'assets/Smart-ORB-Template.xlsx'), { force: true }); // full template, published before
 await writeFile(path.join(docs, 'index.html'), await page(false));
 await copyFile(path.join(root, 'LICENSE'), path.join(docs, 'LICENSE'));
 await writeFile(path.join(docs, 'CNAME'), CNAME);

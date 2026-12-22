@@ -1,12 +1,14 @@
-# Make Smart-ORB-Template.xlsx smaller by turning filled-down formulas into
-# Excel shared formulas. Results in Excel stay the same; only the file size changes.
+# Write Smart-ORB-Template-packed.xlsx, the small copy of the workbook template that the
+# page downloads. Filled-down formulas become shared formulas (6.75 MB -> 1.19 MB).
 #
-# When to run: after the template is edited and saved in Excel or LibreOffice,
-# run this again before `node build.mjs`, because saving can write every formula
-# out in full again (6.75 MB instead of 1.19 MB).
+# The packed file is not a finished workbook. Microsoft Excel removes shared formulas that
+# refer to another sheet, so src/excel.js writes them out in full again during Export Excel.
+# Groups made here are numbered from PACKED up. Excel's own groups keep their numbers and
+# are not touched, so the export has the same formulas as the original template.
 #
-#   python3 -I tools/shareform.py assets/workbook/Smart-ORB-Template.xlsx /tmp/out.xlsx
-#   (check the result, then copy /tmp/out.xlsx over the template)
+# When to run: after assets/workbook/Smart-ORB-Template.xlsx changes, before `node build.mjs`:
+#
+#   python3 -I tools/shareform.py assets/workbook/Smart-ORB-Template.xlsx assets/workbook/Smart-ORB-Template-packed.xlsx
 #
 # Optional arguments: [sheets] [zip level], default "sheet4,sheet6,sheet7" and 9.
 # A cell joins a shared group only if shifting the group's first formula gives
@@ -19,6 +21,8 @@ sheets = (sys.argv[3] if len(sys.argv) > 3 else 'sheet4,sheet6,sheet7').split(',
 level = int(sys.argv[4]) if len(sys.argv) > 4 else 9
 if src == dst:
     sys.exit('Write to a new file, not over the input.')
+
+PACKED = 100000  # first group number, the same as in src/excel.js
 
 REF = re.compile(r"(?<![A-Za-z0-9_.$])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])")
 ROWRANGE = re.compile(r"(?<![A-Za-z0-9_.])\$?\d+:\$?\d+(?![A-Za-z0-9_])")
@@ -42,7 +46,9 @@ CELL = re.compile(r'<c r="([A-Z]+)(\d+)"([^>]*?)(?:/>|>(.*?)</c>)', re.S)
 PLAIN_F = re.compile(r'^<f>(.*?)</f>(.*)$', re.S)
 
 def optimise(xml):
-    si = max([int(x) for x in re.findall(r'<f t="shared"[^>]*\bsi="(\d+)"', xml)] + [-1]) + 1
+    if any(int(x) >= PACKED for x in re.findall(r'<f t="shared"[^>]*\bsi="(\d+)"', xml)):
+        sys.exit('The input is already packed. Use the original template.')
+    si = PACKED
     cols = {}
     for m in CELL.finditer(xml):
         body = m.group(4) or ''

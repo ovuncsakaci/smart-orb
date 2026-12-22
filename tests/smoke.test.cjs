@@ -97,5 +97,15 @@ checkUpdated(openPage());assert.equal(get('notify').textContent,'The example ves
 checkUpdated(openPage());assert.equal(get('notify').textContent,'');
 await get('backupInput').onchange({target:{files:[{text:async()=>old()}],value:'x'}});
 checkUpdated(JSON.parse(store.get(KEY)));assert.equal(get('notify').textContent,'Backup restored. The example vessel was updated.');
+// The packed template gives back every sheet of the original workbook, byte for byte.
+const zlib=require('zlib'),{Buffer:B}=require('buffer');
+const X=vm.runInContext('OrbExcel',c);
+const workbook=name=>new Map(X.readZip(new Uint8Array(fs.readFileSync(path.join(root,'assets/workbook',name)))).map(e=>[e.name,zlib.inflateRawSync(e.compressed)]));
+const original=workbook('Smart-ORB-Template.xlsx'),packed=workbook('Smart-ORB-Template-packed.xlsx');
+assert.deepEqual([...packed.keys()],[...original.keys()]);
+for(const [name,data] of packed){
+ const full=/worksheets\/sheet\d+\.xml$/.test(name)?B.concat(X.expandFormulas(data.toString('utf8'))):data;
+ assert(full.equals(original.get(name)),name+' differs from the original template. Run tools/shareform.py.');
+}
 console.log('PASS: example replay matches, 171 events, all seven views, role-specific placeholders, recorded officers retained and settings values used, empty inputs remain empty, duration tags for '+burns.length+' burn entries.');
 })().catch(e=>{console.error(e);process.exit(1)});

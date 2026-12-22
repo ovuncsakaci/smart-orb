@@ -44,10 +44,11 @@ function makeEdits(ship){
 }
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
-function crc(a){let c=0xffffffff;for(let x of a)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function crc(parts){let c=0xffffffff;for(const a of parts)for(let i=0;i<a.length;i++)c=crcTable[(c^a[i])&255]^(c>>>8);return (c^0xffffffff)>>>0}
 const get16=(a,p)=>new DataView(a.buffer,a.byteOffset,a.byteLength).getUint16(p,true),get32=(a,p)=>new DataView(a.buffer,a.byteOffset,a.byteLength).getUint32(p,true);
 const bytes=n=>new Uint8Array(n),set=(a,p,n,len)=>{const v=new DataView(a.buffer,a.byteOffset,a.byteLength);len===2?v.setUint16(p,n,true):v.setUint32(p,n,true)};
-async function transform(a,kind){const C=kind==='inflate'?DecompressionStream:CompressionStream;return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new C('deflate-raw'))).arrayBuffer());}
+// parts: array of byte arrays, handled as one stream.
+async function transform(parts,kind){const C=kind==='inflate'?DecompressionStream:CompressionStream;return new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new C('deflate-raw'))).arrayBuffer());}
 function readZip(a){let end=a.length-22;while(end>=Math.max(0,a.length-65557)&&get32(a,end)!==0x06054b50)end--;if(end<0)throw Error('Invalid workbook package');let p=get32(a,end+16),count=get16(a,end+10),entries=[];for(let k=0;k<count;k++){if(get32(a,p)!==0x02014b50)throw Error('Invalid workbook directory');let len=get16(a,p+28),extra=get16(a,p+30),comment=get16(a,p+32),off=get32(a,p+42),method=get16(a,p+10),size=get32(a,p+20),raw=get32(a,p+24),name=decoder.decode(a.subarray(p+46,p+46+len)),start=off+30+get16(a,off+26)+get16(a,off+28);entries.push({name,method,compressed:a.slice(start,start+size),size:raw,crc:get32(a,p+16)});p+=46+len+extra+comment;}return entries;}
 function writeZip(entries){let blocks=[],central=[],offset=0;for(let e of entries){let nm=encoder.encode(e.name),local=bytes(30+nm.length),dir=bytes(46+nm.length);
  set(local,0,0x04034b50,4);set(local,4,20,2);set(local,6,0x800,2);set(local,8,e.method,2);set(local,14,e.crc,4);set(local,18,e.compressed.length,4);set(local,22,e.size,4);set(local,26,nm.length,2);local.set(nm,30);
@@ -68,11 +69,47 @@ function patchSheet(str,edits,clearInputs=false){
  });
  let missing=Object.keys(edits).filter(k=>!seen.has(k));if(missing.length)throw Error('Excel cells not available: '+missing.slice(0,5).join(', '));return result;
 }
+// The packed template stores filled-down formulas as shared formulas to keep the download small.
+// Microsoft Excel removes shared formulas that refer to another sheet, so they are written out in full here.
+// Groups from tools/shareform.py are numbered from 100000 up. Excel's own groups have lower numbers and stay as they are.
+const packedCell=/<c r="[A-Z]+(\d+)"[^>]*>(<f t="shared"(?: ref="[^"]*")? si="(\d{6,})"(?:\/>|>([^<]*)<\/f>))/g;
+// Splits a formula at its relative row numbers: ['IF(A', 5, '="",$B', 5, ')']. Text in quotes and rows with $ do not move.
+function splitFormula(formula){
+ const parts=[''];
+ formula.split('"').forEach((text,i)=>{
+  if(i)parts[parts.length-1]+='"';
+  let last=0;
+  if(i%2===0)for(const m of text.matchAll(/(?:^|[^A-Za-z0-9_.$])\$?[A-Z]{1,3}(\d+)(?![A-Za-z0-9_(])/g)){
+   const end=m.index+m[0].length;
+   parts[parts.length-1]+=text.slice(last,end-m[1].length);parts.push(Number(m[1]),'');last=end;
+  }
+  parts[parts.length-1]+=text.slice(last);
+ });
+ return parts;
+}
+// Returns the sheet as UTF-8 byte arrays of about 1 MB, so a phone does not need one very long string.
+function expandFormulas(xml){
+ const groups=new Map(),out=[];let text='',last=0;
+ for(const m of xml.matchAll(packedCell)){
+  const row=Number(m[1]),end=m.index+m[0].length;
+  if(m[4]!==undefined)groups.set(m[3],{row,parts:splitFormula(m[4])});
+  const group=groups.get(m[3]);if(!group)throw Error('Invalid workbook template: Formula group '+m[3]);
+  const move=row-group.row;
+  text+=xml.slice(last,end-m[2].length)+'<f>';
+  for(const p of group.parts)text+=typeof p==='number'?p+move:p;
+  text+='</f>';last=end;
+  if(text.length>1e6){out.push(encoder.encode(text));text='';}
+ }
+ out.push(encoder.encode(text+xml.slice(last)));return out;
+}
 async function exportWorkbook(arr,ship){const plan=makeEdits(ship),entries=readZip(arr);
- for(const [name,edits,clear] of [['xl/worksheets/sheet3.xml',plan.setting,false],['xl/worksheets/sheet4.xml',plan.input,true]]){
-  const e=entries.find(e=>e.name===name);if(!e)throw Error('Missing template part '+name);const raw=e.method===0?e.compressed:await transform(e.compressed,'inflate'),data=encoder.encode(patchSheet(decoder.decode(raw),edits,clear));e.size=data.length;e.crc=crc(data);e.compressed=await transform(data,'deflate');e.method=8;
+ const sheets={'xl/worksheets/sheet3.xml':xml=>patchSheet(xml,plan.setting),'xl/worksheets/sheet4.xml':xml=>patchSheet(xml,plan.input,true),'xl/worksheets/sheet6.xml':xml=>xml,'xl/worksheets/sheet7.xml':xml=>xml};
+ for(const [name,patch] of Object.entries(sheets)){
+  const e=entries.find(e=>e.name===name);if(!e)throw Error('Missing template part '+name);
+  const raw=e.method===0?e.compressed:await transform([e.compressed],'inflate'),data=expandFormulas(patch(decoder.decode(raw)));
+  e.size=data.reduce((n,a)=>n+a.length,0);e.crc=crc(data);e.compressed=await transform(data,'deflate');e.method=8;
  }return writeZip(entries);}
-return {makeEdits,exportWorkbook,patchSheet,readZip,writeZip,slots};
+return {makeEdits,exportWorkbook,expandFormulas,patchSheet,readZip,writeZip,slots};
 })();
 if(typeof module!=='undefined')module.exports=OrbExcel;
 

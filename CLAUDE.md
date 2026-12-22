@@ -15,12 +15,12 @@ src/guide-data.js        Input Guide, a copy of the workbook's INPUT GUIDE sheet
 src/example-vessel.js    Example vessel with training records
 src/app.js               UI
 assets/fonts/            Inter WOFF2 and its licence
-assets/workbook/         Smart-ORB-Template.xlsx
+assets/workbook/         Smart-ORB-Template.xlsx (original) and Smart-ORB-Template-packed.xlsx (small copy for the site, generated)
 build.mjs                Builds docs/ from src/ and assets/
 docs/                    Published site. Generated, never edit by hand.
 docs/images/             README screenshots, written by tools/readme_shots.py
 tests/smoke.test.cjs     Replay, views and draft checks on docs/index.html
-tools/shareform.py       Shrinks the workbook with shared formulas. Do not use, see Code notes
+tools/shareform.py       Writes the packed template from the original one
 tools/readme_shots.py    Retakes docs/images/ (uses tools/bidi.py, headless Firefox)
 tools/pngopt.py          Shrinks the screenshots to palette PNGs, standard library only
 ```
@@ -50,7 +50,10 @@ on two builds after changing `build.mjs`.
 - Any change to the workbook must be tested in Microsoft Excel: Export the example
   vessel and open it. It must open without a repair message. LibreOffice is not
   enough: it accepts files that Excel repairs by removing the formulas.
-- Do not run `tools/shareform.py` on the template. Excel rejected its output.
+- The site and the offline file carry the packed template. Excel cannot open it
+  correctly, because its shared formulas refer to other sheets. `src/excel.js` writes
+  them out in full on Export Excel. After changing the original template, run
+  `tools/shareform.py` (command in the file). The smoke test compares both.
 - Export must never write into a formula cell.
 - Input Guide text and ORB draft wording follow the V12 workbook. Do not
   restyle them unless the workbook changes too.
