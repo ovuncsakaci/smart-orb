@@ -131,6 +131,8 @@ Records are saved in your browser. Nothing is sent anywhere. Clearing the browse
 - **Back Up** saves all vessels and records in one file, `smart-orb-backup.json`.
 - **Restore Backup** loads that file, also on another computer. It replaces all vessels in the browser and asks before it does.
 
+The example vessel is for exploring. When a new version of the page has newer example records, the example vessel is reset and records added to it are removed. Your own vessels are not changed.
+
 ## Offline use
 
 Select **Download HTML** in Settings, or the download link at the bottom of the page. Open `Smart-ORB-offline.html` in a browser. It needs no internet and includes the Excel template.
@@ -142,6 +144,8 @@ The offline file and the website keep separate records. Use **Back Up** and **Re
 The workbook has its own formulas and works without this page. It is a separate copy: Later changes on one side do not appear on the other.
 
 The workbook has fixed slots: One bilge tank, five sludge tanks, 12 bunker or LO tanks and 1,500 records. Some operation types have no place in it. If something does not fit, the export stops and says why.
+
+The workbook needs a reason for every ROB difference. For a gain accepted under the tank's ROB gain policy, the export writes `Routine accumulation` unless you entered a reason. It also needs a time for every row. The export does not invent missing times: The app shows a warning and the workbook shows an error for that row.
 
 ## Important
 

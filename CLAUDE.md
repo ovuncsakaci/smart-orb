@@ -53,6 +53,8 @@ on two builds after changing `build.mjs`.
   restyle them unless the workbook changes too.
 - Keep the example vessel id `example-vessel` and the storage key
   `saltshell.smart-orb.v1`: stored browser data is matched by them.
+- After changing `src/example-vessel.js`, raise its `exampleVersion`. Browsers with an
+  older stored example then get the new one; the user's own vessels stay as they are.
 - User text that goes into `innerHTML` passes through `esc()`.
 - The icon is drawn twice in `src/shell.html`: header mark (`currentColor`,
   `var(--pink)`) and favicon (`data:` URL, fixed colours). Change both together.

@@ -5,8 +5,15 @@ const col=i=>{let s='';while(i){i--;s=String.fromCharCode(65+i%26)+s;i=Math.floo
 const slots=[[21,22,23],[24,25,26],[27,28,29],...Array.from({length:9},(_,i)=>[39+3*i,40+3*i,41+3*i])].map(a=>a.map(col));
 const serial=s=>{if(!s)return null;const d=Date.parse(String(s).slice(0,19)+'Z');if(!Number.isFinite(d))throw Error('Invalid event date: '+s);return Math.round((d-Date.UTC(1899,11,30))/1000)/86400;};
 const number=x=>OrbEngine.num(x);
+// Reason for column S of a sounding row. The workbook flags every ROB variance without a reason,
+// the app accepts gains allowed by the tank policy. An unexplained variance stays without a reason.
+function soundingReason(r){
+ const note=String(r.event.note||'').trim();
+ if(note)return note;
+ return r.operationalGains.length&&!r.warnings.some(w=>w.startsWith('UNEXPLAINED ROB'))?'Routine accumulation':'';
+}
 function makeEdits(ship){
- const events=OrbEngine.replay(ship).results.map(r=>r.event),tanks=[...ship.tanks.filter(t=>t.role==='bilge'),...ship.tanks.filter(t=>t.role==='sludge')],bunks=[...(ship.bunkerTanks||[])];
+ const results=OrbEngine.replay(ship).results,events=results.map(r=>r.event),tanks=[...ship.tanks.filter(t=>t.role==='bilge'),...ship.tanks.filter(t=>t.role==='sludge')],bunks=[...(ship.bunkerTanks||[])];
  if(ship.tanks.filter(t=>t.role==='bilge').length!==1||tanks.length!==6)throw Error('The V12 workbook supports one IOPP 3.3 bilge tank and five IOPP 3.1 sludge tanks. Configure six ORB tanks or load the new training profile. Your browser data has not changed.');
  if(events.length>1500)throw Error('The V12 workbook has 1,500 input rows; export a smaller record history or back up JSON.');
  const names=new Set(tanks.map(t=>t.name.trim().toUpperCase()));if(names.size!==tanks.length)throw Error('ORB tank names must be distinct.');
@@ -24,7 +31,7 @@ function makeEdits(ship){
  const put=(r,a,v)=>{if(v!==undefined&&v!==null&&v!=='')input[a+r]=v;};
  events.forEach((e,i)=>{
   const r=i+5,d=serial(e.when),full=['bunker','lobunker','failure'].includes(e.type),time=s=>s?full?serial(s):Math.round((serial(s)%1)*86400)/86400:null;
-  put(r,'A',Math.floor(d));if(!e.dateOnly)put(r,'B',Math.round((d%1)*86400)/86400);put(r,'C',operations[e.type]);put(r,'J',lookup[e.source]);put(r,'K',lookup[e.dest]);put(r,'L',number(e.quantity));put(r,'M',time(e.start));put(r,'N',time(e.stop));put(r,'O',number(e.oil??(e.type.endsWith('slop')?e.slopRob:null)));put(r,'P',e.position);put(r,'Q',e.positionStop);put(r,'R',e.seal||e.receipt);put(r,'S',e.port||e.note);put(r,'T',['bunker','lobunker'].includes(e.type)?OrbEngine.bunkerDescription(e):e.grade);
+  put(r,'A',Math.floor(d));if(!e.dateOnly)put(r,'B',Math.round((d%1)*86400)/86400);put(r,'C',operations[e.type]);put(r,'J',lookup[e.source]);put(r,'K',lookup[e.dest]);put(r,'L',number(e.quantity));put(r,'M',time(e.start));put(r,'N',time(e.stop));put(r,'O',number(e.oil??(e.type.endsWith('slop')?e.slopRob:null)));put(r,'P',e.position);put(r,'Q',e.positionStop);put(r,'R',e.seal||e.receipt);put(r,'S',e.type==='sounding'?soundingReason(results[i]):e.port||e.note);put(r,'T',['bunker','lobunker'].includes(e.type)?OrbEngine.bunkerDescription(e):e.grade);
   if(e.type==='note'&&e.extraLines){const lines=String(e.extraLines).split(/\r?\n/).filter(Boolean);if(lines.length>4)throw Error('Excel supports four continuation lines in a free note. Keep original details via JSON backup.');lines.forEach((line,j)=>put(r,['T','P','Q','R'][j],line));}
   if(e.type==='sounding'&&e.unusedQuantity!==undefined)put(r,'L',number(e.unusedQuantity));
   if(e.type==='sounding')tanks.forEach((t,k)=>{const read=e.readings?.[t.id];if(!read)return;put(r,col(4+k),read.mode==='cm'?OrbEngine.interpolate(t.calibration,read.cm,e.trim):number(read.volume));});
