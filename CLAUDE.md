@@ -20,7 +20,7 @@ build.mjs                Builds docs/ from src/ and assets/
 docs/                    Published site. Generated, never edit by hand.
 docs/images/             README screenshots, written by tools/readme_shots.py
 tests/smoke.test.cjs     Replay, views and draft checks on docs/index.html
-tools/shareform.py       Shrinks the workbook with shared formulas
+tools/shareform.py       Shrinks the workbook with shared formulas. Do not use, see Code notes
 tools/readme_shots.py    Retakes docs/images/ (uses tools/bidi.py, headless Firefox)
 tools/pngopt.py          Shrinks the screenshots to palette PNGs, standard library only
 ```
@@ -47,8 +47,11 @@ on two builds after changing `build.mjs`.
 ## Code notes
 
 - The page makes no external requests. Favicon and offline assets are inline.
-- If the template is saved in Excel or LibreOffice, run `tools/shareform.py`
-  on it before building. Export must never write into a formula cell.
+- Any change to the workbook must be tested in Microsoft Excel: Export the example
+  vessel and open it. It must open without a repair message. LibreOffice is not
+  enough: it accepts files that Excel repairs by removing the formulas.
+- Do not run `tools/shareform.py` on the template. Excel rejected its output.
+- Export must never write into a formula cell.
 - Input Guide text and ORB draft wording follow the V12 workbook. Do not
   restyle them unless the workbook changes too.
 - Keep the example vessel id `example-vessel` and the storage key
